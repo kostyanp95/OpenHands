@@ -479,6 +479,38 @@ async def test_clone_or_init_repo_gitlab_with_token(temp_dir, monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_clone_or_init_repo_gitlab_with_custom_host(temp_dir, monkeypatch):
+    config = OpenHandsConfig()
+    file_store = get_file_store('local', temp_dir)
+    event_stream = EventStream('abc', file_store)
+
+    gitlab_token = 'gitlab_test_token'
+    git_provider_tokens = MappingProxyType(
+        {
+            ProviderType.GITLAB: ProviderToken(
+                token=SecretStr(gitlab_token), host='http://gitlab.internal'
+            )
+        }
+    )
+
+    runtime = MockRuntime(
+        config=config,
+        event_stream=event_stream,
+        sid='test',
+        user_id='test_user',
+        git_provider_tokens=git_provider_tokens,
+    )
+
+    mock_repo_and_patch(monkeypatch, provider=ProviderType.GITLAB)
+
+    await runtime.clone_or_init_repo(git_provider_tokens, 'owner/repo', None)
+
+    clone_cmd = runtime.run_action_calls[0].command
+    assert (
+        f'http://oauth2:{gitlab_token}@gitlab.internal/owner/repo.git' in clone_cmd
+    )
+
+@pytest.mark.asyncio
 async def test_clone_or_init_repo_with_branch(temp_dir, monkeypatch):
     """Test cloning a repository with a specified branch"""
     config = OpenHandsConfig()

@@ -3,6 +3,7 @@ import { BrandButton } from "../settings/brand-button";
 import { getProviderName, constructMicroagentUrl } from "#/utils/utils";
 import { I18nKey } from "#/i18n/declaration";
 import { useMicroagentManagementStore } from "#/state/microagent-management-store";
+import { useSettings } from "#/hooks/query/use-settings";
 
 export function MicroagentManagementViewMicroagentHeader() {
   const { t } = useTranslation();
@@ -13,6 +14,7 @@ export function MicroagentManagementViewMicroagentHeader() {
   } = useMicroagentManagementStore();
 
   const { microagent } = selectedMicroagentItem ?? {};
+  const { data: settings } = useSettings();
 
   if (!microagent || !selectedRepository) {
     return null;
@@ -23,6 +25,9 @@ export function MicroagentManagementViewMicroagentHeader() {
     selectedRepository.git_provider,
     selectedRepository.full_name,
     microagent.path,
+    selectedRepository.provider_host ||
+      settings?.PROVIDER_TOKENS_SET?.[selectedRepository.git_provider] ||
+      null,
   );
 
   const handleLearnSomethingNew = () => {

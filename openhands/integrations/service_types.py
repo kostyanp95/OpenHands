@@ -149,6 +149,7 @@ class Repository(BaseModel):
         None  # Whether the repository is owned by a user or organization
     )
     main_branch: str | None = None  # The main/default branch of the repository
+    provider_host: str | None = None  # Base URL (with scheme) for the provider
 
 
 class Comment(BaseModel):

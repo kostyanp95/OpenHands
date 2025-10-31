@@ -4,6 +4,7 @@ import { BrandButton } from "../settings/brand-button";
 import { getProviderName, constructPullRequestUrl } from "#/utils/utils";
 import { Provider } from "#/types/settings";
 import { useMicroagentManagementStore } from "#/state/microagent-management-store";
+import { useSettings } from "#/hooks/query/use-settings";
 
 export function MicroagentManagementReviewPr() {
   const { t } = useTranslation();
@@ -11,6 +12,7 @@ export function MicroagentManagementReviewPr() {
   const { selectedMicroagentItem } = useMicroagentManagementStore();
 
   const { conversation } = selectedMicroagentItem ?? {};
+  const { data: settings } = useSettings();
 
   const {
     conversation_id: conversationId,
@@ -18,6 +20,10 @@ export function MicroagentManagementReviewPr() {
     git_provider: gitProvider,
     pr_number: prNumber,
   } = conversation ?? {};
+
+  const providerHost = gitProvider
+    ? settings?.PROVIDER_TOKENS_SET?.[gitProvider as Provider]
+    : null;
 
   if (!conversationId) {
     return null;
@@ -49,6 +55,7 @@ export function MicroagentManagementReviewPr() {
                   prNumber[0],
                   gitProvider,
                   selectedRepository,
+                  providerHost,
                 )
               : "/#"
           }

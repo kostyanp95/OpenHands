@@ -37,6 +37,7 @@ from openhands.integrations.service_types import (
 from openhands.microagent.types import MicroagentContentResponse, MicroagentResponse
 from openhands.server.types import AppMode
 from openhands.utils.http_session import httpx_verify_option
+from openhands.utils.provider_host import normalize_provider_host
 
 
 class ProviderToken(BaseModel):
@@ -322,8 +323,19 @@ class ProviderHandler:
 
     def _is_repository_url(self, query: str, provider: ProviderType) -> bool:
         """Check if the query is a repository URL."""
-        custom_host = self.provider_tokens[provider].host
-        custom_host_exists = custom_host and custom_host in query
+        custom_host = None
+        if provider in self.provider_tokens:
+            custom_host = self.provider_tokens[provider].host
+
+        custom_host_exists = False
+        if custom_host:
+            host_info = normalize_provider_host(
+                custom_host, self.PROVIDER_DOMAINS[provider]
+            )
+            custom_host_exists = (
+                host_info.domain in query or host_info.base_url in query
+            )
+
         default_host_exists = self.PROVIDER_DOMAINS[provider] in query
 
         return query.startswith(('http://', 'https://')) and (
@@ -655,11 +667,14 @@ class ProviderHandler:
         provider = repository.git_provider
         repo_name = repository.full_name
 
-        domain = self.PROVIDER_DOMAINS[provider]
-
-        # If provider tokens are provided, use the host from the token if available
-        if self.provider_tokens and provider in self.provider_tokens:
-            domain = self.provider_tokens[provider].host or domain
+        host_info = normalize_provider_host(
+            self.provider_tokens[provider].host
+            if self.provider_tokens and provider in self.provider_tokens
+            else None,
+            self.PROVIDER_DOMAINS[provider],
+        )
+        domain = host_info.domain
+        scheme = host_info.scheme
 
         # Try to use token if available, otherwise use public URL
         if self.provider_tokens and provider in self.provider_tokens:
@@ -668,23 +683,29 @@ class ProviderHandler:
                 token_value = git_token.get_secret_value()
                 if provider == ProviderType.GITLAB:
                     remote_url = (
-                        f'https://oauth2:{token_value}@{domain}/{repo_name}.git'
+                        f'{scheme}://oauth2:{token_value}@{domain}/{repo_name}.git'
                     )
                 elif provider == ProviderType.BITBUCKET:
                     # For Bitbucket, handle username:app_password format
                     if ':' in token_value:
                         # App token format: username:app_password
-                        remote_url = f'https://{token_value}@{domain}/{repo_name}.git'
+                        remote_url = (
+                            f'{scheme}://{token_value}@{domain}/{repo_name}.git'
+                        )
                     else:
                         # Access token format: use x-token-auth
-                        remote_url = f'https://x-token-auth:{token_value}@{domain}/{repo_name}.git'
+                        remote_url = (
+                            f'{scheme}://x-token-auth:{token_value}@{domain}/{repo_name}.git'
+                        )
                 else:
                     # GitHub
-                    remote_url = f'https://{token_value}@{domain}/{repo_name}.git'
+                    remote_url = (
+                        f'{scheme}://{token_value}@{domain}/{repo_name}.git'
+                    )
             else:
-                remote_url = f'https://{domain}/{repo_name}.git'
+                remote_url = f'{scheme}://{domain}/{repo_name}.git'
         else:
-            remote_url = f'https://{domain}/{repo_name}.git'
+            remote_url = f'{scheme}://{domain}/{repo_name}.git'
 
         return remote_url
 

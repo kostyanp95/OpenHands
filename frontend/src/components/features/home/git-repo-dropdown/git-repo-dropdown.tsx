@@ -56,9 +56,12 @@ export function GitRepoDropdown({
 
   // Process search input to handle URLs
   const processedSearchInput = useMemo(() => {
-    if (debouncedInputValue.startsWith("https://")) {
+    if (
+      debouncedInputValue.startsWith("https://") ||
+      debouncedInputValue.startsWith("http://")
+    ) {
       const match = debouncedInputValue.match(
-        /https:\/\/[^/]+\/([^/]+\/[^/]+)/,
+        /https?:\/\/[^/]+\/([^/]+\/[^/]+)/,
       );
       return match ? match[1] : debouncedInputValue;
     }
@@ -104,9 +107,10 @@ export function GitRepoDropdown({
     }
 
     // Filter by input keyword
-    const filterText = inputValue.startsWith("https://")
-      ? processedSearchInput
-      : inputValue;
+    const filterText =
+      inputValue.startsWith("https://") || inputValue.startsWith("http://")
+        ? processedSearchInput
+        : inputValue;
 
     return providerFilteredRepos.filter((repo) =>
       repo.full_name.toLowerCase().includes(filterText.toLowerCase()),

@@ -20,6 +20,11 @@ class GitLabReposMixin(GitLabMixinBase):
         Returns:
             Repository object
         """
+        provider_host = None
+        host_info = getattr(self, '_host_info', None)
+        if host_info:
+            provider_host = host_info.base_url
+
         return Repository(
             id=str(repo.get('id')),  # type: ignore[arg-type]
             full_name=repo.get('path_with_namespace'),  # type: ignore[arg-type]
@@ -33,6 +38,7 @@ class GitLabReposMixin(GitLabMixinBase):
             ),
             link_header=link_header,
             main_branch=repo.get('default_branch'),
+            provider_host=provider_host,
         )
 
     def _parse_gitlab_url(self, url: str) -> str | None:

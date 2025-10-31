@@ -42,7 +42,8 @@ class GitLabMixinBase(BaseGitService, HTTPClient):
         method: RequestMethod = RequestMethod.GET,
     ) -> tuple[Any, dict]:  # type: ignore[override]
         try:
-            async with httpx.AsyncClient(verify=httpx_verify_option()) as client:
+            verify_option = getattr(self, '_httpx_verify', httpx_verify_option())
+            async with httpx.AsyncClient(verify=verify_option) as client:
                 gitlab_headers = await self._get_headers()
 
                 # Make initial request
@@ -100,7 +101,8 @@ class GitLabMixinBase(BaseGitService, HTTPClient):
         if variables is None:
             variables = {}
         try:
-            async with httpx.AsyncClient(verify=httpx_verify_option()) as client:
+            verify_option = getattr(self, '_httpx_verify', httpx_verify_option())
+            async with httpx.AsyncClient(verify=verify_option) as client:
                 gitlab_headers = await self._get_headers()
                 # Add content type header for GraphQL
                 gitlab_headers['Content-Type'] = 'application/json'

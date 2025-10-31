@@ -681,3 +681,18 @@ def test_pr_handler_get_converted_issues_with_duplicate_issue_refs():
                 'External context #1.',
                 'External context #2.',
             ]
+
+
+def test_gitlab_issue_handler_uses_custom_base_domain_for_urls():
+    handler = GitlabIssueHandler(
+        'owner', 'repo', 'test-token', base_domain='http://gitlab.internal'
+    )
+
+    assert (
+        handler.get_clone_url()
+        == 'http://test-token@gitlab.internal/owner/repo.git'
+    )
+    assert (
+        handler.get_pull_url(5)
+        == 'http://gitlab.internal/owner/repo/-/merge_requests/5'
+    )

@@ -440,3 +440,35 @@ async def test_gitlab_search_repositories_single_term_query():
 
         # Verify we got the expected repositories
         assert len(repositories) == 1
+
+
+def test_gitlab_repository_includes_provider_host_default():
+    service = GitLabService(token=SecretStr('test-token'))
+    repo = {
+        'id': 123,
+        'path_with_namespace': 'group/repo',
+        'star_count': 10,
+        'visibility': 'public',
+        'namespace': {'kind': 'group'},
+        'default_branch': 'main',
+    }
+
+    repository = service._parse_repository(repo)
+    assert repository.provider_host == 'https://gitlab.com'
+
+
+def test_gitlab_repository_includes_provider_host_custom_domain():
+    service = GitLabService(
+        token=SecretStr('test-token'), base_domain='http://gitlab.internal'
+    )
+    repo = {
+        'id': 456,
+        'path_with_namespace': 'group/repo',
+        'star_count': 5,
+        'visibility': 'private',
+        'namespace': {'kind': 'group'},
+        'default_branch': 'main',
+    }
+
+    repository = service._parse_repository(repo)
+    assert repository.provider_host == 'http://gitlab.internal'

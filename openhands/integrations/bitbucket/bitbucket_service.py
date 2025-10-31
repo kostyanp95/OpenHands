@@ -14,6 +14,7 @@ from openhands.integrations.service_types import (
     ProviderType,
 )
 from openhands.utils.import_utils import get_impl
+from openhands.utils.provider_host import normalize_provider_host
 
 
 class BitBucketService(
@@ -48,12 +49,16 @@ class BitBucketService(
         self.external_token_manager = external_token_manager
         self.external_auth_id = external_auth_id
         self.external_auth_token = external_auth_token
-        self.base_domain = base_domain or 'bitbucket.org'
+        host_info = normalize_provider_host(base_domain, 'bitbucket.org')
+        self.base_domain = host_info.domain
+        self._host_info = host_info
 
         if token:
             self.token = token
-        if base_domain:
-            self.BASE_URL = f'https://api.{base_domain}/2.0'
+        if host_info.is_custom:
+            self.BASE_URL = f'{host_info.scheme}://api.{host_info.domain}/2.0'
+        else:
+            self.BASE_URL = 'https://api.bitbucket.org/2.0'
 
     @property
     def provider(self) -> str:

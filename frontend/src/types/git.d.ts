@@ -40,6 +40,7 @@ interface GitRepository {
   pushed_at?: string;
   owner_type?: "user" | "organization";
   main_branch?: string;
+  provider_host?: string | null;
 }
 
 interface GitHubCommit {
