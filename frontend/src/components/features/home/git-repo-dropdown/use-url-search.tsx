@@ -9,8 +9,8 @@ export function useUrlSearch(inputValue: string, provider: Provider) {
 
   useEffect(() => {
     const handleUrlSearch = async () => {
-      if (inputValue.startsWith("https://")) {
-        const match = inputValue.match(/https:\/\/[^/]+\/([^/]+\/[^/]+)/);
+      if (inputValue.startsWith("https://") || inputValue.startsWith("http://")) {
+        const match = inputValue.match(/https?:\/\/[^/]+\/([^/]+\/[^/]+)/);
         if (match) {
           const repoName = match[1];
 

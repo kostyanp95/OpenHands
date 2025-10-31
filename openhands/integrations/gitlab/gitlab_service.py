@@ -14,7 +14,9 @@ from openhands.integrations.service_types import (
     GitService,
     ProviderType,
 )
+from openhands.utils.http_session import httpx_verify_option
 from openhands.utils.import_utils import get_impl
+from openhands.utils.provider_host import normalize_provider_host
 
 
 class GitLabService(
@@ -59,16 +61,18 @@ class GitLabService(
         if token:
             self.token = token
 
-        if base_domain:
-            # Check if protocol is already included
-            if base_domain.startswith(('http://', 'https://')):
-                # Use the provided protocol
-                self.BASE_URL = f'{base_domain}/api/v4'
-                self.GRAPHQL_URL = f'{base_domain}/api/graphql'
-            else:
-                # Default to https if no protocol specified
-                self.BASE_URL = f'https://{base_domain}/api/v4'
-                self.GRAPHQL_URL = f'https://{base_domain}/api/graphql'
+        host_info = normalize_provider_host(
+            base_domain,
+            'gitlab.com',
+            disable_ssl_for_custom=True,
+        )
+
+        self._host_info = host_info
+        self._httpx_verify = (
+            httpx_verify_option() if host_info.verify_ssl else False
+        )
+        self.BASE_URL = f'{host_info.base_url}/api/v4'
+        self.GRAPHQL_URL = f'{host_info.base_url}/api/graphql'
 
     @property
     def provider(self) -> str:

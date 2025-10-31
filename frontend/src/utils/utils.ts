@@ -188,17 +188,32 @@ export const shouldUseInstallationRepos = (
   }
 };
 
-export const getGitProviderBaseUrl = (gitProvider: Provider): string => {
-  switch (gitProvider) {
-    case "github":
-      return "https://github.com";
-    case "gitlab":
-      return "https://gitlab.com";
-    case "bitbucket":
-      return "https://bitbucket.org";
-    default:
-      return "";
+const DEFAULT_PROVIDER_BASE_URL: Record<Provider, string> = {
+  github: "https://github.com",
+  gitlab: "https://gitlab.com",
+  bitbucket: "https://bitbucket.org",
+  enterprise_sso: "",
+};
+
+export const getGitProviderBaseUrl = (
+  gitProvider: Provider,
+  providerHost?: string | null,
+): string => {
+  const fallback = DEFAULT_PROVIDER_BASE_URL[gitProvider] ?? "";
+  if (!providerHost) {
+    return fallback;
   }
+
+  const trimmed = providerHost.trim().replace(/\/+$/, "");
+  if (!trimmed) {
+    return fallback;
+  }
+
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+    return trimmed;
+  }
+
+  return `https://${trimmed}`;
 };
 
 /**
@@ -243,8 +258,9 @@ export const constructPullRequestUrl = (
   prNumber: number,
   provider: Provider,
   repositoryName: string,
+  providerHost?: string | null,
 ): string => {
-  const baseUrl = getGitProviderBaseUrl(provider);
+  const baseUrl = getGitProviderBaseUrl(provider, providerHost);
 
   switch (provider) {
     case "github":
@@ -277,8 +293,9 @@ export const constructMicroagentUrl = (
   gitProvider: Provider,
   repositoryName: string,
   microagentPath: string,
+  providerHost?: string | null,
 ): string => {
-  const baseUrl = getGitProviderBaseUrl(gitProvider);
+  const baseUrl = getGitProviderBaseUrl(gitProvider, providerHost);
 
   switch (gitProvider) {
     case "github":
@@ -325,8 +342,9 @@ export const extractRepositoryInfo = (
 export const constructRepositoryUrl = (
   provider: Provider,
   repositoryName: string,
+  providerHost?: string | null,
 ): string => {
-  const baseUrl = getGitProviderBaseUrl(provider);
+  const baseUrl = getGitProviderBaseUrl(provider, providerHost);
   return `${baseUrl}/${repositoryName}`;
 };
 
@@ -346,8 +364,9 @@ export const constructBranchUrl = (
   provider: Provider,
   repositoryName: string,
   branchName: string,
+  providerHost?: string | null,
 ): string => {
-  const baseUrl = getGitProviderBaseUrl(provider);
+  const baseUrl = getGitProviderBaseUrl(provider, providerHost);
 
   switch (provider) {
     case "github":

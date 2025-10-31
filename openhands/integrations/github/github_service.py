@@ -16,6 +16,7 @@ from openhands.integrations.service_types import (
     ProviderType,
 )
 from openhands.utils.import_utils import get_impl
+from openhands.utils.provider_host import normalize_provider_host
 
 
 class GitHubService(
@@ -59,9 +60,12 @@ class GitHubService(
         if token:
             self.token = token
 
-        if base_domain and base_domain != 'github.com':
-            self.BASE_URL = f'https://{base_domain}/api/v3'
-            self.GRAPHQL_URL = f'https://{base_domain}/api/graphql'
+        host_info = normalize_provider_host(base_domain, 'github.com')
+        self._host_info = host_info
+
+        if host_info.is_custom:
+            self.BASE_URL = f'{host_info.base_url}/api/v3'
+            self.GRAPHQL_URL = f'{host_info.base_url}/api/graphql'
 
         self.external_auth_id = external_auth_id
         self.external_auth_token = external_auth_token

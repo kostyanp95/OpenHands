@@ -4,6 +4,7 @@ import { Provider } from "#/types/settings";
 import { I18nKey } from "#/i18n/declaration";
 import { GitProviderIcon } from "#/components/shared/git-provider-icon";
 import { GitExternalLinkIcon } from "./git-external-link-icon";
+import { useSettings } from "#/hooks/query/use-settings";
 import RepoForkedIcon from "#/icons/repo-forked.svg?react";
 
 interface GitControlBarRepoButtonProps {
@@ -16,11 +17,19 @@ export function GitControlBarRepoButton({
   gitProvider,
 }: GitControlBarRepoButtonProps) {
   const { t } = useTranslation();
+  const { data: settings } = useSettings();
 
   const hasRepository = selectedRepository && gitProvider;
+  const providerHost = hasRepository
+    ? settings?.PROVIDER_TOKENS_SET?.[gitProvider as Provider] || null
+    : null;
 
   const repositoryUrl = hasRepository
-    ? constructRepositoryUrl(gitProvider, selectedRepository)
+    ? constructRepositoryUrl(
+        gitProvider as Provider,
+        selectedRepository,
+        providerHost,
+      )
     : undefined;
 
   const buttonText = hasRepository

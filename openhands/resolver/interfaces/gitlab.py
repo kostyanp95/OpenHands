@@ -10,6 +10,8 @@ from openhands.resolver.interfaces.issue import (
     ReviewThread,
 )
 from openhands.resolver.utils import extract_issue_references
+from openhands.utils.http_session import httpx_verify_option
+from openhands.utils.provider_host import normalize_provider_host
 
 
 class GitlabIssueHandler(IssueHandlerInterface):
@@ -34,7 +36,17 @@ class GitlabIssueHandler(IssueHandlerInterface):
         self.repo = repo
         self.token = token
         self.username = username
-        self.base_domain = base_domain
+        host_info = normalize_provider_host(
+            base_domain,
+            'gitlab.com',
+            disable_ssl_for_custom=True,
+        )
+
+        self.base_domain = host_info.domain
+        self._host_info = host_info
+        self._httpx_verify = (
+            httpx_verify_option() if host_info.verify_ssl else False
+        )
         self.base_url = self.get_base_url()
         self.download_url = self.get_download_url()
         self.clone_url = self.get_clone_url()
@@ -51,10 +63,13 @@ class GitlabIssueHandler(IssueHandlerInterface):
 
     def get_base_url(self) -> str:
         project_path = quote(f'{self.owner}/{self.repo}', safe='')
-        return f'https://{self.base_domain}/api/v4/projects/{project_path}'
+        return f'{self._host_info.base_url}/api/v4/projects/{project_path}'
 
     def get_authorize_url(self) -> str:
-        return f'https://{self.username}:{self.token}@{self.base_domain}/'
+        credentials = self.token
+        if self.username:
+            credentials = f'{self.username}:{self.token}'
+        return f'{self._host_info.scheme}://{credentials}@{self._host_info.domain}/'
 
     def get_branch_url(self, branch_name: str) -> str:
         return self.get_base_url() + f'/repository/branches/{branch_name}'
@@ -66,13 +81,19 @@ class GitlabIssueHandler(IssueHandlerInterface):
         username_and_token = self.token
         if self.username:
             username_and_token = f'{self.username}:{self.token}'
-        return f'https://{username_and_token}@{self.base_domain}/{self.owner}/{self.repo}.git'
+        return (
+            f'{self._host_info.scheme}://{username_and_token}@{self._host_info.domain}'
+            f'/{self.owner}/{self.repo}.git'
+        )
 
     def get_graphql_url(self) -> str:
-        return f'https://{self.base_domain}/api/graphql'
+        return f'{self._host_info.base_url}/api/graphql'
 
     def get_compare_url(self, branch_name: str) -> str:
-        return f'https://{self.base_domain}/{self.owner}/{self.repo}/-/compare/{self.get_default_branch_name()}...{branch_name}'
+        return (
+            f'{self._host_info.base_url}/{self.owner}/{self.repo}'
+            f'/-/compare/{self.get_default_branch_name()}...{branch_name}'
+        )
 
     def get_converted_issues(
         self, issue_numbers: list[int] | None = None, comment_id: int | None = None
@@ -140,7 +161,12 @@ class GitlabIssueHandler(IssueHandlerInterface):
         all_issues = []
 
         while True:
-            response = httpx.get(self.download_url, headers=self.headers, params=params)
+            response = httpx.get(
+                self.download_url,
+                headers=self.headers,
+                params=params,
+                verify=self._httpx_verify,
+            )
             response.raise_for_status()
             issues = response.json()
 
@@ -169,7 +195,12 @@ class GitlabIssueHandler(IssueHandlerInterface):
         all_comments = []
 
         while True:
-            response = httpx.get(url, headers=self.headers, params=params)
+            response = httpx.get(
+                url,
+                headers=self.headers,
+                params=params,
+                verify=self._httpx_verify,
+            )
             response.raise_for_status()
             comments = response.json()
 
@@ -197,7 +228,9 @@ class GitlabIssueHandler(IssueHandlerInterface):
     def branch_exists(self, branch_name: str) -> bool:
         logger.info(f'Checking if branch {branch_name} exists...')
         response = httpx.get(
-            f'{self.base_url}/repository/branches/{branch_name}', headers=self.headers
+            f'{self.base_url}/repository/branches/{branch_name}',
+            headers=self.headers,
+            verify=self._httpx_verify,
         )
         exists = response.status_code == 200
         logger.info(f'Branch {branch_name} exists: {exists}')
@@ -215,6 +248,7 @@ class GitlabIssueHandler(IssueHandlerInterface):
         response = httpx.get(
             f'{self.base_url}/merge_requests/{pr_number}/discussions/{comment_id.split("/")[-1]}',
             headers=self.headers,
+            verify=self._httpx_verify,
         )
         response.raise_for_status()
         discussions = response.json()
@@ -227,14 +261,20 @@ class GitlabIssueHandler(IssueHandlerInterface):
                 f'{self.base_url}/merge_requests/{pr_number}/discussions/{comment_id.split("/")[-1]}/notes',
                 headers=self.headers,
                 json=data,
+                verify=self._httpx_verify,
             )
             response.raise_for_status()
 
     def get_pull_url(self, pr_number: int) -> str:
-        return f'https://{self.base_domain}/{self.owner}/{self.repo}/-/merge_requests/{pr_number}'
+        return (
+            f'{self._host_info.base_url}/{self.owner}/{self.repo}'
+            f'/-/merge_requests/{pr_number}'
+        )
 
     def get_default_branch_name(self) -> str:
-        response = httpx.get(f'{self.base_url}', headers=self.headers)
+        response = httpx.get(
+            f'{self.base_url}', headers=self.headers, verify=self._httpx_verify
+        )
         response.raise_for_status()
         data = response.json()
         return str(data['default_branch'])
@@ -243,7 +283,10 @@ class GitlabIssueHandler(IssueHandlerInterface):
         if data is None:
             data = {}
         response = httpx.post(
-            f'{self.base_url}/merge_requests', headers=self.headers, json=data
+            f'{self.base_url}/merge_requests',
+            headers=self.headers,
+            json=data,
+            verify=self._httpx_verify,
         )
         if response.status_code == 403:
             raise RuntimeError(
@@ -262,8 +305,9 @@ class GitlabIssueHandler(IssueHandlerInterface):
 
     def request_reviewers(self, reviewer: str, pr_number: int) -> None:
         response = httpx.get(
-            f'https://{self.base_domain}/api/v4/users?username={reviewer}',
+            f'{self._host_info.base_url}/api/v4/users?username={reviewer}',
             headers=self.headers,
+            verify=self._httpx_verify,
         )
         response.raise_for_status()
         user_data = response.json()
@@ -273,6 +317,7 @@ class GitlabIssueHandler(IssueHandlerInterface):
                 f'{self.base_url}/merge_requests/{pr_number}',
                 headers=self.headers,
                 json=review_data,
+                verify=self._httpx_verify,
             )
             if review_response.status_code != 200:
                 logger.warning(
@@ -290,7 +335,10 @@ class GitlabIssueHandler(IssueHandlerInterface):
         comment_url = f'{self.base_url}/issues/{issue_number}/notes'
         comment_data = {'body': msg}
         comment_response = httpx.post(
-            comment_url, headers=self.headers, json=comment_data
+            comment_url,
+            headers=self.headers,
+            json=comment_data,
+            verify=self._httpx_verify,
         )
         if comment_response.status_code != 201:
             logger.error(
@@ -399,6 +447,7 @@ class GitlabPRHandler(GitlabIssueHandler):
             self.get_graphql_url(),
             json={'query': query, 'variables': variables},
             headers=self.headers,
+            verify=self._httpx_verify,
         )
         response.raise_for_status()
         response_json = response.json()
@@ -472,7 +521,12 @@ class GitlabPRHandler(GitlabIssueHandler):
         all_comments = []
 
         while True:
-            response = httpx.get(url, headers=self.headers, params=params)
+            response = httpx.get(
+                url,
+                headers=self.headers,
+                params=params,
+                verify=self._httpx_verify,
+            )
             response.raise_for_status()
             comments = response.json()
             comments = [

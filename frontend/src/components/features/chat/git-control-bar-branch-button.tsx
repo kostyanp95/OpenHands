@@ -4,6 +4,7 @@ import { constructBranchUrl, cn } from "#/utils/utils";
 import { Provider } from "#/types/settings";
 import { I18nKey } from "#/i18n/declaration";
 import { GitExternalLinkIcon } from "./git-external-link-icon";
+import { useSettings } from "#/hooks/query/use-settings";
 
 interface GitControlBarBranchButtonProps {
   selectedBranch: string | null | undefined;
@@ -17,10 +18,19 @@ export function GitControlBarBranchButton({
   gitProvider,
 }: GitControlBarBranchButtonProps) {
   const { t } = useTranslation();
+  const { data: settings } = useSettings();
 
   const hasBranch = selectedBranch && selectedRepository && gitProvider;
+  const providerHost = hasBranch
+    ? settings?.PROVIDER_TOKENS_SET?.[gitProvider as Provider] || null
+    : null;
   const branchUrl = hasBranch
-    ? constructBranchUrl(gitProvider, selectedRepository, selectedBranch)
+    ? constructBranchUrl(
+        gitProvider as Provider,
+        selectedRepository,
+        selectedBranch,
+        providerHost,
+      )
     : undefined;
 
   const buttonText = hasBranch ? selectedBranch : t(I18nKey.COMMON$NO_BRANCH);

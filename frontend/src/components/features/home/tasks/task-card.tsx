@@ -5,7 +5,8 @@ import { useIsCreatingConversation } from "#/hooks/use-is-creating-conversation"
 import { useCreateConversation } from "#/hooks/mutation/use-create-conversation";
 import { TaskIssueNumber } from "./task-issue-number";
 import { useOptimisticUserMessageStore } from "#/stores/optimistic-user-message-store";
-import { cn } from "#/utils/utils";
+import { cn, getGitProviderBaseUrl } from "#/utils/utils";
+import { useSettings } from "#/hooks/query/use-settings";
 
 const getTaskTypeMap = (
   t: (key: string) => string,
@@ -26,6 +27,7 @@ export function TaskCard({ task }: TaskCardProps) {
   const isCreatingConversation = useIsCreatingConversation();
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { data: settings } = useSettings();
 
   const handleLaunchConversation = () => {
     setOptimisticUserMessage(t("TASK$ADDRESSING_TASK"));
@@ -48,17 +50,21 @@ export function TaskCard({ task }: TaskCardProps) {
 
   // Determine the correct URL format based on git provider
   let href: string;
+  const providerHost =
+    settings?.PROVIDER_TOKENS_SET?.[task.git_provider] || null;
+  const baseUrl = getGitProviderBaseUrl(task.git_provider, providerHost);
+
   if (task.git_provider === "gitlab") {
     const issueType =
       task.task_type === "OPEN_ISSUE" ? "issues" : "merge_requests";
-    href = `https://gitlab.com/${task.repo}/-/${issueType}/${task.issue_number}`;
+    href = `${baseUrl}/${task.repo}/-/${issueType}/${task.issue_number}`;
   } else if (task.git_provider === "bitbucket") {
     const issueType =
       task.task_type === "OPEN_ISSUE" ? "issues" : "pull-requests";
-    href = `https://bitbucket.org/${task.repo}/${issueType}/${task.issue_number}`;
+    href = `${baseUrl}/${task.repo}/${issueType}/${task.issue_number}`;
   } else {
     const hrefType = task.task_type === "OPEN_ISSUE" ? "issues" : "pull";
-    href = `https://github.com/${task.repo}/${hrefType}/${task.issue_number}`;
+    href = `${baseUrl}/${task.repo}/${hrefType}/${task.issue_number}`;
   }
 
   return (
